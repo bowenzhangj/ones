@@ -63,7 +63,7 @@ test('hours cache: obsolete rule projections are ignored and refreshed, without 
     cache.close()
     const db = new DatabaseSync(join(directory, 'hours.sqlite'))
     try {
-      for (const old of [value, { ...value, attendanceRuleVersion: 'obsolete' }]) {
+      for (const old of [value, { ...value, attendanceRuleVersion: 'obsolete' }, { ...value, attendanceRuleVersion: 'attendance-approved-work-total-floor-v4' }]) {
         db.prepare('UPDATE months SET data=? WHERE scope=?').run(JSON.stringify(old), 'owner')
         assert.equal(await cache.read('owner', value.month), null)
         cache.close()

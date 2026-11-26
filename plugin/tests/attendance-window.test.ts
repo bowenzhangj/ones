@@ -13,7 +13,7 @@ test('attendance window: overnight overtime, display endpoints, cutoff and chron
   const day: Attendance = { date, fetchedAt: 1, punches: [punch('2026-11-07', '05:00'), punch(date, '09:00')] }
   assert.deepEqual(resolveAttendance(day), { start: '09:00', end: '05:00', endNextDay: true, budget: 1080, basis: 'punch' })
   assert.deepEqual(classifyDay(day, 0).attendanceTime, { start: '09:00', end: '05:00', endNextDay: true })
-  for (const [time, budget] of [['00:00', 780], ['04:59', 1050], ['05:00', 1080], ['07:59', 1200]] as const) {
+  for (const [time, budget] of [['00:00', 780], ['04:59', 1074], ['05:00', 1080], ['07:59', 1200]] as const) {
     assert.equal(attendanceBudget({ ...day, punches: [punch(date, '09:30'), punch('2026-11-07', time)] }), budget - 30)
   }
   assert.throws(() => attendanceBudget({ ...day, punches: [punch(date, '09:00'), punch('2026-11-07', '08:00')] }))
@@ -71,21 +71,28 @@ test('attendance window: absent next-day coverage is not treated as a complete d
   await assert.rejects(client.attendance('2026-11-06'), {code:'attendance'})
 })
 
-test('attendance total: grace boundary, one final floor, leave union, partial shifts and 07:00 cap', () => {
+test('attendance total: actual start after 09:00, one final tenth-hour floor, leave union, partial shifts and 07:00 cap', () => {
   const date = '2026-11-06'
   const budget = (start: string, end: string, leave: Attendance['leave'] = [], next = false) =>
     attendanceBudget({ date, fetchedAt: 1, punches: [punch(date, start), punch(next ? '2026-11-07' : date, end)], leave })
-  assert.equal(budget('09:14', '18:30'), 480)
-  assert.equal(budget('09:15', '18:30'), 450)
+  assert.equal(budget('08:46', '18:30'), 480)
+  assert.equal(budget('09:00', '18:30'), 480)
+  assert.equal(budget('09:01', '18:30'), 474)
+  assert.equal(budget('09:14', '18:30'), 462)
+  assert.equal(budget('09:15', '18:30'), 462)
   assert.equal(budget('09:20', '19:20'), 480)
-  assert.equal(budget('12:10', '14:20'), 30) // 20 + 20, not two separate zeroes
-  assert.equal(budget('19:00', '19:29'), 0)
+  assert.equal(budget('12:10', '14:20'), 36) // 20 + 20 分钟，合计后统一取整
+  assert.equal(budget('19:00', '19:05'), 0)
+  assert.equal(budget('19:00', '19:06'), 6)
+  assert.equal(budget('19:00', '19:29'), 24)
   assert.equal(budget('19:00', '19:30'), 30)
-  assert.equal(budget('19:00', '19:59'), 30)
+  assert.equal(budget('19:00', '19:59'), 54)
   assert.equal(budget('19:00', '20:00'), 60)
-  assert.equal(budget('09:00', '18:29'), 450)
+  assert.equal(budget('09:00', '18:29'), 474)
+  assert.equal(budget('09:10', '21:20'), 606) // screenshot: 10.1 hours
+  assert.equal(budget('09:07', '20:33'), 564) // screenshot: 9.4 hours
   assert.equal(budget('14:00', '18:30', [{ start: 540, end: 750 }]), 270)
-  assert.equal(budget('09:00', '21:00', [{ start: 600, end: 620 }]), 570)
+  assert.equal(budget('09:00', '21:00', [{ start: 600, end: 620 }]), 576)
   assert.equal(budget('09:00', '21:00', [{ start: 600, end: 620 }, { start: 610, end: 630 }]), 570)
   assert.equal(budget('09:00', '21:00', [{ start: 750, end: 840 }, { start: 1110, end: 1140 }]), 600)
   assert.equal(budget('09:00', '21:00', [{ start: 0, end: 3000 }]), 0)

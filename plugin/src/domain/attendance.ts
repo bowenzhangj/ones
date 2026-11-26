@@ -1,7 +1,7 @@
 import { type Allocation, type Attendance, type Punch, type Worklog, requireThat, minuteOfDay, validDate } from './model.ts'
 
 // Persisted projections must not reuse budgets calculated under older rules.
-export const ATTENDANCE_RULE_VERSION = 'attendance-approved-work-total-floor-v4'
+export const ATTENDANCE_RULE_VERSION = 'attendance-approved-work-tenth-hour-v5'
 
 export function nextAttendanceDate(date: string): string {
   validDate(date)
@@ -44,7 +44,7 @@ export function resolveAttendance(attendance: Attendance): { start: string; end:
   if (attendance.punches.length === 2) requireThat(a < b, 'attendance', '上下班时间顺序无效，不能自动折算。')
   if (attendance.punches.length === 1) requireThat(approved.some(span => a >= span.start && a <= span.end),
     'attendance', '单条打卡未被工作审批覆盖，不能推断出勤区间。')
-  const effectiveStart = a < 555 ? 540 : a
+  const effectiveStart = Math.max(540, a)
   const leave = [...(attendance.leave ?? [])].sort((x, y) => x.start - y.start)
   for (const span of leave) {
     requireThat(Number.isFinite(span.start) && Number.isFinite(span.end) && span.start < span.end,
@@ -82,7 +82,7 @@ export function resolveAttendance(attendance: Attendance): { start: string; end:
       minutes += Math.max(0, upper - cursor)
     }
   }
-  const budget = Math.floor(minutes / 30) * 30
+  const budget = Math.floor(minutes / 6) * 6
   const clock = (minute: number) => String(Math.floor(minute % 1440 / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
   const from = approved.length ? Math.min(a, approved[0]!.start) : a
   const to = approved.length ? Math.max(b, approved.at(-1)!.end) : b

@@ -21,15 +21,15 @@ const attendance = (start='09:00', end='21:00'): Attendance => ({ date:'2026-01-
 const row = {taskId:'task-fixture',start:'09:00',minutes:480,description:'虚构测试工作说明'}
 
 test('TC-PLUGIN-003: attendance boundaries and no attendance bypass', () => {
-  for (const [end,minutes] of [['18:30',480],['18:59',480],['19:00',480],['19:29',480],['19:30',510],['19:59',510],['20:00',540],['20:29',540],['20:30',570],['21:00',600],['21:02',600],['21:29',600],['21:30',630],['21:59',630],['22:00',660],['23:59',750]] as const) assert.equal(attendanceBudget(attendance('09:00',end)),minutes)
-  assert.equal(attendanceBudget(attendance('09:15','21:00')),570)
+  for (const [end,minutes] of [['18:30',480],['18:59',480],['19:00',480],['19:29',504],['19:30',510],['19:59',534],['20:00',540],['20:29',564],['20:30',570],['21:00',600],['21:02',600],['21:29',624],['21:30',630],['21:59',654],['22:00',660],['23:59',774]] as const) assert.equal(attendanceBudget(attendance('09:00',end)),minutes)
+  assert.equal(attendanceBudget(attendance('09:15','21:00')),582)
   for (const value of [{...attendance(),punches:[]},{...attendance(),punches:[...attendance().punches,...attendance().punches]}]) assert.throws(()=>attendanceBudget(value))
   assert.equal(attendanceBudget(attendance('08:53','21:02')),600)
   assert.equal(attendanceBudget(attendance('08:50','18:31')),480)
   assert.equal(attendanceBudget({ ...attendance('08:50','18:31'), punches: attendance('08:50','18:31').punches.reverse() }),480)
   for (const [start, minutes] of [
-    ['09:01',480], ['09:15',450], ['09:29',450], ['09:30',450],
-    ['09:31',420], ['09:59',420], ['10:00',420], ['10:29',390],
+    ['09:01',474], ['09:15',462], ['09:29',450], ['09:30',450],
+    ['09:31',444], ['09:59',420], ['10:00',420], ['10:29',390],
     ['10:30',390], ['12:29',270], ['12:30',270], ['13:00',270],
     ['13:59',270], ['14:00',270], ['14:29',240], ['14:30',240],
     ['18:00',30], ['18:29',0]
@@ -38,7 +38,7 @@ test('TC-PLUGIN-003: attendance boundaries and no attendance bypass', () => {
     assert.equal(attendanceBudget(attendance(start, '19:30')), minutes + 30, start)
     assert.equal(attendanceBudget(attendance(start, '21:00')), minutes + 120, start)
   }
-  assert.equal(attendanceBudget(attendance('09:15','20:00')),510)
+  assert.equal(attendanceBudget(attendance('09:15','20:00')),522)
   assert.equal(attendanceBudget(attendance('18:30','21:00')),120)
   assert.equal(attendanceBudget(attendance('19:00','21:00')),120)
   for (const changed of [{isNext:true},{outFence:undefined},{outFence:'false'},{realDate:'2026-01-06'}]) {

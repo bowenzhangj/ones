@@ -1,9 +1,9 @@
 import { alignedHoursMonth, completeHoursMonth, recentHoursMonths, hoursTotals } from '../domain/hours-year.ts'
 import type { HoursBatchPreview, HoursBatchResult, HoursBatchRow } from '../hours-batch.ts'
 import { hoursCalendar } from './hours-calendar.ts'
-import { hoursToMinutes, minutesToHoursInput } from './hours-input.ts'
+import { defaultWorklogStart, hoursToMinutes, minutesToHoursInput } from './hours-input.ts'
 import { attendanceBudget, resolveAttendance, checkAllocations } from '../domain/attendance.ts'
-import { businessDate, type MissingDay } from '../domain/missing-hours.ts'
+import { attendanceEndpoints, businessDate, type MissingDay } from '../domain/missing-hours.ts'
 import { safeFailure } from '../domain/model.ts'
 import type { Allocation, Preview, Task } from '../domain/model.ts'
 import type { HoursMonth, HoursTasks } from '../hours-cache.ts'
@@ -60,7 +60,7 @@ export class HoursView {
   private day: Day | null = null
   private tasks: Task[] = []
   private dayTasks: Task[] = []
-  private supplementOptions: { taskId: string; description: string; start: string }[] = []
+  private supplementOptions: { taskId: string; description: string }[] = []
   private supplementChoice = ''
   private supplementNote = ''
   private get availableTasks(): Task[] {
@@ -166,16 +166,15 @@ export class HoursView {
         if (date !== this.date || generation !== this.generation || team !== this.app.team || identity !== this.app.status?.identity) return
         this.day = day
         this.dayTasks = tasks
-        try { this.start = resolveAttendance(day.attendance).start } catch { /* Anomalous days remain blocked. */ }
+        try { this.start = defaultWorklogStart(attendanceEndpoints(day.attendance)?.start ?? resolveAttendance(day.attendance).start) } catch { /* Anomalous days remain blocked. */ }
         if (!prefill) return
         this.selected = ''
         this.description = ''
         this.durationHours = minutesToHoursInput(Math.max(0, attendanceBudget(day.attendance) - day.existing))
-        const options = new Map<string, { taskId: string; description: string; start: string }>()
+        const options = new Map<string, { taskId: string; description: string }>()
         for (const log of day.worklogs) {
           if (!tasks.some(task => task.id === log.task)) continue
-          const start = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(log.startTime * 1000))
-          options.set(JSON.stringify([log.task, log.description]), { taskId: log.task, description: log.description, start })
+          options.set(JSON.stringify([log.task, log.description]), { taskId: log.task, description: log.description })
         }
         this.supplementOptions = [...options.values()]
         this.supplementNote = note
@@ -195,7 +194,7 @@ export class HoursView {
     const option = value === '' ? undefined : this.supplementOptions[Number(value)]
     this.selected = option?.taskId ?? ''
     this.description = option?.description ?? ''
-    if (option) this.start = option.start
+    // 只复用任务与描述，已有记录的时间不能覆盖首次考勤生成的默认值。
   }
   /// The form itself is the confirmation: freeze exactly what the user clicked,
   /// validate server-side, then consume the existing one-shot submission contract.
@@ -397,7 +396,15 @@ export class HoursView {
     else {
       const day = this.months.get(date.slice(0, 7))?.days.find(day => day.date === date)
       if (!day || !['missing', 'partial'].includes(day.state) || this.batchRows.size >= 31) return
-      this.batchRows.set(date, { hours: minutesToHoursInput(day.remaining ?? 0), start: '09:00' })
+      this.batchRows.set(date, { hours: minutesToHoursInput(day.remaining ?? 0), start: defaultWorklogStart(day.attendanceTime?.start) })
+    }
+    this.app.render()
+  }
+  private selectMonthMissing(): void {
+    this.invalidateBatch()
+    for (const day of this.scan ?? []) {
+      if (['missing', 'partial'].includes(day.state) && !this.batchRows.has(day.date) && this.batchRows.size < 31)
+        this.batchRows.set(day.date, { hours: minutesToHoursInput(day.remaining ?? 0), start: defaultWorklogStart(day.attendanceTime?.start) })
     }
     this.app.render()
   }
@@ -469,14 +476,7 @@ export class HoursView {
       text('统计基于本地已读取数据，不代表实时云端结论；历史未齐月份可能滞后，切换该月会后台更新。', true),
       cachedMonths.length ? text('本地年度最早快照：' + new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short' }).format(Math.min(...cachedMonths.map(value => value.savedAt))), true) : null,
       this.monthErrors.size ? text(`后台更新失败或保存未完成 ${this.monthErrors.size} 个月，请切换对应月份查看或刷新。`, true) : null,
-      row(button('选择本月缺报日期', () => {
-        this.invalidateBatch()
-        for (const day of this.scan ?? []) {
-          if (['missing', 'partial'].includes(day.state) && !this.batchRows.has(day.date) && this.batchRows.size < 31)
-            this.batchRows.set(day.date, { hours: minutesToHoursInput(day.remaining ?? 0), start: '09:00' })
-        }
-        app.render()
-      }, app.busy), button('清空日期选择', () => { this.batchRows.clear(); this.invalidateBatch(); app.render() }, app.busy)),
+      row(button('选择本月缺报日期', () => this.selectMonthMissing(), app.busy), button('清空日期选择', () => { this.batchRows.clear(); this.invalidateBatch(); app.render() }, app.busy)),
       text(`已选 ${this.batchRows.size} / 31 天，可跨月选择；建议时长为未登记额度，请逐日改为实际投入。`, true),
       text(this.taskNote, true),
       button('刷新普通任务', () => this.loadTasks(true), this.taskLoading),

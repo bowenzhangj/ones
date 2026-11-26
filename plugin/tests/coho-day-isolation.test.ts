@@ -250,10 +250,10 @@ test('Coho leave: approved intervals affect scan and fresh preview without doubl
   })
   try {
     await scan(f.service)
-    assert.equal((await f.service.cachedHours('team', '2026-04'))!.days[10]!.budget, 450)
+    assert.equal((await f.service.cachedHours('team', '2026-04'))!.days[10]!.budget, 456)
     const day = await f.service.readDay({ team: 'team', date: '2026-04-11' })
-    const row = { date: day.date, taskId: 'task', start: '09:00', minutes: 450, description: '虚构工作' }
-    assert.equal((await f.service.makePreview({ dayId: day.id, allocations: [row] })).budget, 450)
+    const row = { date: day.date, taskId: 'task', start: '09:00', minutes: 456, description: '虚构工作' }
+    assert.equal((await f.service.makePreview({ dayId: day.id, allocations: [row] })).budget, 456)
     minutes = 40
     await assert.rejects(f.service.previewHoursBatch('team', [row]), { code: 'budget' })
   } finally { await f.close() }

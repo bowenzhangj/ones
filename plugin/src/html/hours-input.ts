@@ -1,5 +1,10 @@
 import { UIError } from './dom.ts'
 
+/// 工时表单默认开始时间不早于 09:00，保留月历中的原始打卡时间。
+export function defaultWorklogStart(first?: string): string {
+  return first && first > '09:00' ? first : '09:00'
+}
+
 /// UI uses decimal hours; the established service contract keeps exact integer minutes.
 export function hoursToMinutes(value: string): number {
   const source = value.trim()
